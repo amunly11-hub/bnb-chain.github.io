@@ -1,0 +1,44 @@
+name: Docs CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  mkdocs-build:
+    name: Build MkDocs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install mkdocs mkdocs-material
+          pip install mkdocs-video
+          pip install mkdocs-redirects
+          pip install mkdocs-git-revision-date-localized-plugin
+          pip install mkdocs-awesome-pages-plugin==2.10.1
+      - name: Build site
+        run: mkdocs build --clean
+
+  ci-gate:
+    name: CI Gate (Docs Build)
+    needs: [mkdocs-build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify required checks passed
+        env:
+          BUILD_RESULT: ${{ needs.mkdocs-build.result }}
+        run: |
+          if [[ "$BUILD_RESULT" != "success" ]]; then
+            echo "MkDocs build failed"
+            exit 1
+          fi
+          echo "CI Gate passed"
